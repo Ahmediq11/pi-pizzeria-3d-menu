@@ -113,7 +113,10 @@
         "originalFile": "images/snapgram.io_356920898091.jpg"
       },
       "placeholders": [],
-      "notes": ""
+      "notes": "",
+      "viewer": {
+        "cameraOrbit": "180deg 48deg 95%"
+      }
     },
     {
       "id": "pz-04",

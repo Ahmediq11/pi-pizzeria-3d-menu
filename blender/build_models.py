@@ -493,6 +493,7 @@ def build_parts(slug):
 # (model-viewer theta = azimuth + 90, phi = 90 - elevation).
 POSTER_VIEW = {
     "pizza": (42, 90, 1.25, None),
+    "pizza-pepperoni": (42, 90, 1.5, None),  # scanned: on its wider aluminium tray
     "garlic-bread": (38, -20, 1.0, (0.05, 0.028, 0.03)),
     "lasagna": (40, -55, 1.55, None),
     "fries": (42, -115, 1.5, None),
@@ -591,7 +592,8 @@ def build(slugs=None, previews=True):
             qa_views(slug, os.environ["QA_DIR"])
         if previews:
             os.makedirs(os.path.join(ROOT, "assets", "posters"), exist_ok=True)
-            el, az, k, tgt = POSTER_VIEW.get("pizza" if slug in SOURCES["pizzas"] else slug, (35, -90, 1.45, None))
+            view = POSTER_VIEW.get(slug) or POSTER_VIEW.get("pizza" if slug in SOURCES["pizzas"] else slug)
+            el, az, k, tgt = view or (35, -90, 1.45, None)
             render_preview(os.path.join(ROOT, "assets", "posters", slug + ".webp"), 768, el, az, k, tgt)
     return done
 
