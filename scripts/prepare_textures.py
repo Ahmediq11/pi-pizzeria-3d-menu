@@ -277,7 +277,8 @@ def do_pizza(slug, spec, size=1024):
     th, r_th, mask, cheese, board = pizza_outline(spec, D, crop, img)
     cx, cy, _ = spec["circle"]
     r_mean = float(r_th.mean())
-    s = PIZZA_DIAMETER_M / (2 * r_mean)          # metres per photo pixel
+    diameter = spec.get("diameter_m", PIZZA_DIAMETER_M)
+    s = diameter / (2 * r_mean)                  # metres per photo pixel
     crust_px = spec["crust"] * r_mean
 
     # relief = depth minus its large-scale trend (grey opening removes toppings)
@@ -285,8 +286,10 @@ def do_pizza(slug, spec, size=1024):
     Dm = np.where(inside, D, cheese).astype(np.float32)
     low = cv2.morphologyEx(Dm, cv2.MORPH_OPEN, disk(0.11 * r_mean))
     low = cv2.GaussianBlur(low, (0, 0), 0.04 * r_mean)
-    relief = np.where(inside, (D - low) * RELIEF_M_PER_UNIT, 0).astype(np.float32)
-    relief = np.clip(relief, -0.002, 0.028)
+    # relief_scale < 1 for close-up photos, where the depth model exaggerates toppings
+    rs = spec.get("relief_scale", 1.0)
+    relief = np.where(inside, (D - low) * RELIEF_M_PER_UNIT * rs, 0).astype(np.float32)
+    relief = np.clip(relief, -0.002, spec.get("relief_max_m", 0.028))
 
     # texture square around the pizza, with a margin for the crust's side
     Rt = float(r_th.max()) + SIDE_BAND_M / s
@@ -351,7 +354,7 @@ def do_pizza(slug, spec, size=1024):
     peel = None if scan else do_peel(slug, spec, img, (cx, cy), s, th, r_th)
     json.dump({
         "kind": "pizza", "source": "scan" if scan else "menu",
-        "diameter_m": PIZZA_DIAMETER_M, "half_extent_m": float(Rt * s), "height_max_m": hmax,
+        "diameter_m": diameter, "half_extent_m": float(Rt * s), "height_max_m": hmax,
         "outline_m": (r_th * s).round(5).tolist(), "rim_peak_from_edge_m": round(RIM["t_peak"] * crust_px * s, 5),
         "grain_m_per_px": s,
         "peel": peel,

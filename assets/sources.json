@@ -38,7 +38,10 @@
    "side_arc": [
     110,
     230
-   ]
+   ],
+   "diameter_m": 0.33,
+   "relief_scale": 0.3,
+   "relief_max_m": 0.006
   },
   "pizza-khodarji": {
    "image": "06-pizza-khodarji.jpg",
