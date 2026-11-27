@@ -425,11 +425,24 @@ def build_pizza(slug):
                    tex_path(slug, "normal.jpg"), rough=0.5)
     pz = polar_relief(slug, lambda u, v: bilinear(H, u, v), meta["half_extent_m"], meta["outline_m"], top,
                       rim_peak_m=meta["rim_peak_from_edge_m"])
-    peel = meta["peel"]
-    wood = material(slug + "_board", (205, 145, 90), tex_path(slug, "board.jpg"), rough=0.58)
-    board = board_from_outline("peel", peel["outline_m"], peel["hole_m"], peel["thickness_m"],
-                               peel["uv_rect_m"], wood)
+    if meta.get("source") == "scan":  # photographed on the restaurant's aluminium pizza tray
+        board = pizza_tray("tray", meta["diameter_m"] / 2 * 1.16)
+    else:
+        peel = meta["peel"]
+        wood = material(slug + "_board", (205, 145, 90), tex_path(slug, "board.jpg"), rough=0.58)
+        board = board_from_outline("peel", peel["outline_m"], peel["hole_m"], peel["thickness_m"],
+                                   peel["uv_rect_m"], wood)
     finalize([board, pz], center=False)  # pizza centred on the origin (the viewer targets it), board below
+
+
+def pizza_tray(name, R):
+    """Spun-aluminium pizza tray: flat base, short flared rim with a rolled edge; top of the
+    base at z = 0 like the boards."""
+    m = material(name, (196, 198, 202), rough=0.32, metallic=1.0)
+    prof = [(0.0, -0.0012), (R - 0.016, -0.0012), (R - 0.006, 0.006), (R - 0.0015, 0.0105),
+            (R, 0.0118), (R + 0.0012, 0.0105), (R + 0.0005, 0.009), (R - 0.0045, 0.0055),
+            (R - 0.0165, -0.0025), (0.0, -0.0025)]
+    return lathe(name, prof, [m], segs=160)
 
 
 def bowl_mesh(name, radius, height, wall, mat, segs=96):

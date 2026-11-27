@@ -20,13 +20,25 @@
    "crust": 0.12
   },
   "pizza-pepperoni": {
-   "image": "05-pizza-pepperoni.jpg",
+   "image": "scans/pizza-pepperoni/ortho.jpg",
+   "mask": "scans/pizza-pepperoni/mask.png",
    "circle": [
-    543,
-    892,
-    497
+    1468,
+    1456,
+    1301
    ],
-   "crust": 0.12
+   "crust": 0.12,
+   "texture_size": 2048,
+   "scan": {
+    "_note": "Photo scan of the served pizza (12 photos, Galaxy S23 Ultra, 2026-11-23) on the restaurant's aluminium tray. ortho.jpg is photo 10 rectified to a top-down view with the COLMAP camera poses (scripts/scan_ortho.py). The menu page is still used for the product photo.",
+    "photos": "بيتزا ببروني/",
+    "menuImage": "05-pizza-pepperoni.jpg",
+    "tray": true
+   },
+   "side_arc": [
+    110,
+    230
+   ]
   },
   "pizza-khodarji": {
    "image": "06-pizza-khodarji.jpg",

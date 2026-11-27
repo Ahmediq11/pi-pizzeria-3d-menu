@@ -45,8 +45,10 @@ RELIEF_M_PER_UNIT = 0.022 / 115
 
 # ---------------------------------------------------------------- io helpers
 def load(name):
+    """A menu page (menu/original/<name>) or, for scanned dishes, a project path."""
     if name not in _cache:
-        img = cv2.imread(os.path.join(SRC, name), cv2.IMREAD_COLOR)
+        path = os.path.join(ROOT, name) if "/" in name else os.path.join(SRC, name)
+        img = cv2.imread(path, cv2.IMREAD_COLOR)
         if img is None:
             raise FileNotFoundError(name)
         _cache[name] = img
@@ -185,9 +187,14 @@ def pizza_outline(spec, D, crop, img):
     wood[max(0, -y0):max(0, -y0) + sub.shape[0], max(0, -x0):max(0, -x0) + sub.shape[1]] = wood_mask(sub)
     ring = (rho > 1.04) & (rho < 1.12) & wood
     board = float(np.median(D[ring])) if ring.sum() > 400 else float(np.percentile(D[(rho > 1.04) & (rho < 1.12)], 70))
-    m = (D > board + 0.45 * (cheese - board)) & (rho < 1.12)
-    m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, disk(3)).astype(bool)
-    m = fill_holes(largest_component(m, seed=rho < 0.1))
+    if spec.get("mask"):  # scans come with a segmentation of the pizza
+        full = cv2.imread(os.path.join(ROOT, spec["mask"]), 0) > 127
+        pad = np.pad(full, ((max(0, -y0), max(0, y0 + h - full.shape[0])), (max(0, -x0), max(0, x0 + w - full.shape[1]))))
+        m = pad[max(0, y0):max(0, y0) + h, max(0, x0):max(0, x0) + w]
+    else:
+        m = (D > board + 0.45 * (cheese - board)) & (rho < 1.12)
+        m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, disk(3)).astype(bool)
+        m = fill_holes(largest_component(m, seed=rho < 0.1))
     # radial outline: first exit from the mask along each ray
     th = np.linspace(0, 2 * np.pi, 720, endpoint=False)
     radii = np.arange(0.55 * r, 1.12 * r, 0.5, dtype=np.float32)
@@ -291,12 +298,29 @@ def do_pizza(slug, spec, size=1024):
     lip = r_edge * 0.99                          # stay off the crust's shadow on the board
     # outside the outline the side of the crust is unrolled (see blender polar_relief):
     # mirror the crust ring there so the side shows real crust, not stretched edge pixels
-    mirrored = np.maximum(lip - (rho_px - lip) * 0.8, r_edge - 0.9 * crust_px)
+    mirrored = np.maximum(lip - (rho_px - lip) * 0.8, r_edge - spec.get("side_mirror", 0.9) * crust_px)
     src_r = np.where(rho_px > lip, mirrored, rho_px)
     X = (cx + np.cos(phi) * src_r).astype(np.float32)
     Y = (cy + np.sin(phi) * src_r).astype(np.float32)
     X, Y = onto_page(X, Y, cx, cy, img.shape)
     albedo = cv2.remap(img, X, Y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+    if spec.get("side_arc"):
+        # wrap the side wall with real crust unrolled from a clean arc of the edge
+        # (image degrees [from, to]); mirrored tiling keeps it seamless
+        a0, a1 = np.radians(spec["side_arc"])
+        n_a = int((a1 - a0) * r_mean)
+        ta = np.linspace(a0, a1, n_a)
+        tr = np.linspace(0.15, 0.85, 64) * crust_px
+        re_a = edge_radius(ta, th, r_th)
+        sx = (cx + np.cos(ta)[None] * (re_a[None] - tr[:, None])).astype(np.float32)
+        sy = (cy + np.sin(ta)[None] * (re_a[None] - tr[:, None])).astype(np.float32)
+        strip = cv2.remap(img, sx, sy, cv2.INTER_CUBIC).astype(np.float32)
+        strip = np.hstack([strip, strip[:, ::-1]])
+        arc = (np.mod(phi, 2 * np.pi) * r_mean).astype(np.float32)
+        drop = np.clip((rho_px - lip) / (SIDE_BAND_M / s), 0, 1)
+        wrap = cv2.remap(strip, np.mod(arc, strip.shape[1] - 1), (drop * (strip.shape[0] - 1)).astype(np.float32),
+                         cv2.INTER_LINEAR)
+        albedo = np.where((rho_px > lip)[..., None], wrap, albedo)
     toast = 1 - 0.16 * smoothstep((rho_px - r_edge) / (0.02 / s))  # the underside is a little darker
     albedo = np.clip(albedo * toast[..., None], 0, 255).astype(np.uint8)
 
@@ -319,17 +343,22 @@ def do_pizza(slug, spec, size=1024):
 
     d = out_dir(slug)
     save_jpg(os.path.join(d, "albedo.jpg"), albedo, 90)
+    if nrm.shape[0] > 1024:  # fine relief survives downscaling; keeps the model light
+        nrm = cv2.resize(nrm, (1024, 1024), interpolation=cv2.INTER_AREA)
     save_jpg(os.path.join(d, "normal.jpg"), nrm, 92)
     hmax = save_height(os.path.join(d, "height.png"), Hg)
-    peel = do_peel(slug, spec, img, (cx, cy), s, th, r_th)
+    scan = spec.get("scan")
+    peel = None if scan else do_peel(slug, spec, img, (cx, cy), s, th, r_th)
     json.dump({
-        "kind": "pizza", "diameter_m": PIZZA_DIAMETER_M, "half_extent_m": float(Rt * s), "height_max_m": hmax,
+        "kind": "pizza", "source": "scan" if scan else "menu",
+        "diameter_m": PIZZA_DIAMETER_M, "half_extent_m": float(Rt * s), "height_max_m": hmax,
         "outline_m": (r_th * s).round(5).tolist(), "rim_peak_from_edge_m": round(RIM["t_peak"] * crust_px * s, 5),
         "grain_m_per_px": s,
         "peel": peel,
     }, open(os.path.join(d, "model.json"), "w"))
-    side = r_mean * 2.24
-    product_photo(slug, img, cx - side / 2, cy - side / 2, side)
+    if not scan:  # a scanned pizza keeps its menu photo on the product page
+        side = r_mean * 2.24
+        product_photo(slug, img, cx - side / 2, cy - side / 2, side)
     if DEBUG:
         sh = cv2.normalize(Hg, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
         debug(f"{slug}_maps.jpg", np.hstack([albedo, cv2.cvtColor(sh, cv2.COLOR_GRAY2BGR), nrm]))
@@ -1139,7 +1168,7 @@ def brand_assets():
 def main(only):
     for slug, spec in cfg["pizzas"].items():
         if not only or slug in only:
-            do_pizza(slug, spec)
+            do_pizza(slug, spec, spec.get("texture_size", 1024))
             print("pizza", slug, flush=True)
     for slug, spec in cfg["dishes"].items():
         if slug.startswith("_") or (only and slug not in only) or slug not in DISHES:

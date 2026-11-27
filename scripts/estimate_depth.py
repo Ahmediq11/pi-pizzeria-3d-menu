@@ -62,7 +62,7 @@ def main(only):
         return cv2.resize(d, img.size, interpolation=cv2.INTER_CUBIC).astype(np.float32)
 
     todo = [j for j in jobs() if not only or j[0] in only]
-    pages = sorted({j[1] for j in todo})
+    pages = sorted({j[1] for j in todo if "/" not in j[1]})  # page depth is only used for menu boards
     for name in pages:
         path = os.path.join(OUT, "page_" + name.replace(".jpg", ".npy"))
         if os.path.exists(path) and not only:
@@ -74,7 +74,7 @@ def main(only):
     for slug, name, (x, y, w, h) in todo:
         if os.path.exists(os.path.join(OUT, slug + ".json")) and not only:
             continue
-        img = Image.open(os.path.join(SRC, name)).convert("RGB")
+        img = Image.open(os.path.join(ROOT, name) if "/" in name else os.path.join(SRC, name)).convert("RGB")
         # crops may run past the page edge: pad with white like the table top
         canvas = Image.new("RGB", (w, h), (250, 250, 250))
         canvas.paste(img.crop((max(0, x), max(0, y), min(img.size[0], x + w), min(img.size[1], y + h))),

@@ -154,6 +154,18 @@ npm run serve
 - **النموذج تقريب بصري دقيق وليس مسحاً ثلاثي الأبعاد**: ما لا يظهر في الصورة (أسفل الطبق، الجزء خارج إطار الصورة) مُكمَل. الصفحة تذكر ذلك للزبون.
 - التحسين: `prune` + `dedup` + `weld` + quantization + خامات **WebP** + ضغط الهندسة **meshopt** (مفكّكه مستضاف ذاتياً في `vendor/meshopt_decoder.js`). النتيجة تمر بـ **Khronos glTF Validator بدون أخطاء أو تحذيرات**. البيتزا ≈ 0.7–0.85 MB، المقبلات 0.4–0.9 MB.
 
+## مسح طبق بالهاتف (أعلى دقة)
+
+بيتزا الببروني مبنية من 12 صورة بهاتف Galaxy S23 Ultra للطبق الفعلي على صينية المطعم (الصور الأصلية في مجلد `بيتزا ببروني/`، غير مرفوعة إلى GitHub). الخطوات:
+
+1. `scripts/scan/sam_mask.py`: قناع للبيتزا في كل صورة (SAM).
+2. `scripts/scan/lg_match.py` ثم `lg_rot.py`: نقاط مطابقة بين الصور (DISK + LightGlue)، مع تدوير الصورة للأزواج الصعبة.
+3. COLMAP 4.2 (مع CUDA، في `X:/LLM/tools/colmap`): `geometric_verifier` ثم `mapper` (بعدسة الهاتف ثابتة) ثم `image_undistorter` و`patch_match_stereo` و`stereo_fusion`.
+4. `python scripts/scan_ortho.py pizza-pepperoni <مجلد العمل> 10.jpg`: منظر علوي دقيق (3000 بكسل) في `scans/pizza-pepperoni/`.
+5. `npm run depth -- pizza-pepperoni`، ثم `npm run assets`، ثم `npm run models -- pizza-pepperoni`: خامات 2048 وصينية ألمنيوم بدل اللوح الخشبي.
+
+لتصوير أفضل لطبق جديد: 25–35 صورة في كل دائرة (لا 12 فقط)، بإضاءة ثابتة، ويد خارج الإطار.
+
 ## إنشاء/تحديث QR
 
 - `npm run qr` يولّد QR لكل المنتجات (PNG 720px + SVG) ويحذف أي QR يتيم لمنتج محذوف.
