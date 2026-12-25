@@ -33,6 +33,7 @@
     "_note": "Photo scan of the served pizza (12 photos, Galaxy S23 Ultra, 2026-11-23) on the restaurant's aluminium tray. ortho.jpg is photo 10 rectified to a top-down view with the COLMAP camera poses (scripts/scan_ortho.py). The menu page is still used for the product photo.",
     "photos": "بيتزا ببروني/",
     "menuImage": "05-pizza-pepperoni.jpg",
+    "mesh": true,
     "tray": true
    },
    "side_arc": [

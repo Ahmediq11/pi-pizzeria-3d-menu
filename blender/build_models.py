@@ -420,6 +420,8 @@ def board_from_outline(name, outline, hole, thickness, uv_rect, mat, bevel=0.002
 
 def build_pizza(slug):
     meta = json.load(open(tex_path(slug, "model.json")))
+    if meta.get("source") == "scan-mesh":  # full 3D reconstruction (scripts/scan/recon)
+        return build_scan(slug, meta)
     H = read_height(tex_path(slug, "height.png"), meta["height_max_m"])
     top = material(slug + "_top", (230, 170, 90), tex_path(slug, "albedo.jpg"),
                    tex_path(slug, "normal.jpg"), rough=0.5)
@@ -433,6 +435,37 @@ def build_pizza(slug):
         board = board_from_outline("peel", peel["outline_m"], peel["hole_m"], peel["thickness_m"],
                                    peel["uv_rect_m"], wood)
     finalize([board, pz], center=False)  # pizza centred on the origin (the viewer targets it), board below
+
+
+def build_scan(slug, meta):
+    """Pizza reconstructed from phone photos all around it: real 3D toppings, photo colours."""
+    d = np.load(tex_path(slug, "scan_mesh.npz"))
+    mat = material(slug + "_scan", (230, 170, 90), tex_path(slug, "albedo.jpg"))
+    roughness_map(mat, tex_path(slug, "rough.png"))
+    me = bpy.data.meshes.new(slug)
+    me.from_pydata(d["v"].tolist(), [], d["f"].tolist())
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", d["uv"].ravel())
+    me.materials.append(mat)
+    me.shade_smooth()
+    pz = link(bpy.data.objects.new(slug, me))
+    R = meta["tray_radius_m"]
+    metal = material("tray", (204, 200, 198), tex_path(slug, "tray.jpg"), rough=0.34, metallic=1.0)
+    # recessed base, sloped wall, flat lip with a rolled edge
+    prof = [(0.0, 0.0004), (0.6 * R, 0.0004), (0.86 * R, 0.0004), (0.89 * R, 0.0012), (0.93 * R, 0.0055),
+            (0.97 * R, 0.0105), (0.99 * R, 0.0122), (R, 0.0126), (R + 0.0012, 0.0116), (R + 0.0006, 0.0102),
+            (0.97 * R, 0.0088), (0.93 * R, 0.0038), (0.88 * R, -0.0008), (0.0, -0.0008)]
+    finalize([lathe("tray", prof, [metal], segs=128), pz], center=False)
+
+
+def roughness_map(mat, path):
+    """glTF metallic-roughness texture: G = roughness."""
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = load_image(path, non_color=True)
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(t.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
 
 
 def pizza_tray(name, R):

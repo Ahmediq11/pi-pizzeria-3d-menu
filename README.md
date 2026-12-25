@@ -164,6 +164,8 @@ npm run serve
 4. `python scripts/scan_ortho.py pizza-pepperoni <مجلد العمل> 10.jpg`: منظر علوي دقيق (3000 بكسل) في `scans/pizza-pepperoni/`.
 5. `npm run depth -- pizza-pepperoni`، ثم `npm run assets`، ثم `npm run models -- pizza-pepperoni`: خامات 2048 وصينية ألمنيوم بدل اللوح الخشبي.
 
+**التحديث (ديسمبر 2026):** المجسم الحالي للببروني إعادة بناء ثلاثية الأبعاد كاملة من الصور الـ12 (الإضافات مجسّمة فعلاً، والألوان من الصور نفسها)، وليس تضاريس من لقطة واحدة. الخطوات في `scripts/scan/recon/README.md`، والمخرجات `scan_mesh.npz` و`albedo.jpg` و`rough.png` و`tray.jpg` في `assets/textures/pizza-pepperoni/`. لذلك يتخطاها `npm run assets`.
+
 لتصوير أفضل لطبق جديد: 25–35 صورة في كل دائرة (لا 12 فقط)، بإضاءة ثابتة، ويد خارج الإطار.
 
 ## إنشاء/تحديث QR

@@ -1170,6 +1170,8 @@ def brand_assets():
 
 def main(only):
     for slug, spec in cfg["pizzas"].items():
+        if spec.get("scan", {}).get("mesh"):  # reconstructed in 3D (scripts/scan/recon): keep its baked textures
+            continue
         if not only or slug in only:
             do_pizza(slug, spec, spec.get("texture_size", 1024))
             print("pizza", slug, flush=True)

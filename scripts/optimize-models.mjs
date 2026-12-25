@@ -17,6 +17,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = path.join(ROOT, 'models', 'raw');
 const OUT = path.join(ROOT, 'models');
 const only = process.argv.slice(2);
+// full 3D scans carry far more triangles and colour detail: a lower WebP quality keeps them within budget
+const COLOR_QUALITY = { 'pizza-pepperoni': 78 };
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
@@ -36,7 +38,7 @@ for (const f of files) {
     weld(),
     quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }),
     // photo colour: high quality; normal maps: higher still (blocky normals show as lighting artefacts)
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(?!normalTexture).*$/, quality: 88 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(?!normalTexture).*$/, quality: COLOR_QUALITY[path.basename(f, '.glb')] ?? 88 }),
     textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^normalTexture$/, quality: 94 }),
     meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   );
