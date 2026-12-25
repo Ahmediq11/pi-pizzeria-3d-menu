@@ -26,6 +26,8 @@ const warn = (m) => warnings.push(m);
 const abs = (p) => path.join(ROOT, p.replace(/^\//, ''));
 const exists = (p) => fs.existsSync(abs(p));
 const MODEL_BUDGET = 1.5 * 1024 * 1024;
+const SCAN_BUDGET = 5 * 1024 * 1024; // full 3D scans, agreed exception
+const SCANS = new Set(['pizza-pepperoni']);
 
 // ---------------------------------------------------------------- 1. product data
 const ids = new Map();
@@ -80,7 +82,8 @@ for (const p of products) {
   if (p.model && exists(p.model)) {
     const buf = fs.readFileSync(abs(p.model));
     if (buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) err(`${p.slug}: ${p.model} is not a glTF 2.0 binary`);
-    if (buf.length > MODEL_BUDGET) warn(`${p.slug}: model is ${(buf.length / 1048576).toFixed(2)} MB (budget 1.5 MB)`);
+    const budget = SCANS.has(p.slug) ? SCAN_BUDGET : MODEL_BUDGET;
+    if (buf.length > budget) warn(`${p.slug}: model is ${(buf.length / 1048576).toFixed(2)} MB (budget ${budget / 1048576} MB)`);
     glbPromises.push(decompressed(buf).then((bytes) => validator.validateBytes(bytes, { maxIssues: 50 })).then((r) => {
       if (r.issues.numErrors) err(`${p.slug}: glTF validator: ${r.issues.messages.filter((m) => m.severity === 0).map((m) => m.code).join(', ')}`);
       const tris = r.info?.totalTriangleCount ?? 0;
